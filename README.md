@@ -27,6 +27,7 @@
 | 遇到的情况 | 看这里 |
 |---|---|
 | 微软商店一直下载失败、装不上 | [手动安装 Vivid Player](docs/install-manual.md) |
+| 商店安装成功，但点击启动没有窗口或进程很快退出 | [启动无反应的排查与修复](docs/startup-no-response.md) |
 | 拿到了测试包，想提前体验 | [安装测试包（旁加载）](docs/install-test-package.md) |
 
 ## 🧩 功能组件
