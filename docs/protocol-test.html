@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Vivid Player Protocol Tester</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --background: #171717;
+      --panel: #232323;
+      --field: #191919;
+      --border: #424242;
+      --text: #f4f4f4;
+      --muted: #b9b9b9;
+      --accent: #4cc2ff;
+      --accent-hover: #6bceff;
+      --ink: #00131f;
+      --error: #ffb4ad;
+      font-family: "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--background); color: var(--text); line-height: 1.55; }
+    main { width: min(100% - 2rem, 70rem); margin: 3.2rem auto; }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(1.9rem, 4vw, 3rem); line-height: 1.16; letter-spacing: -.035em; }
+    h2 { font-size: 1.25rem; line-height: 1.3; }
+    p { color: var(--muted); }
+    header p { margin-top: .65rem; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1.65rem; }
+    section { min-width: 0; padding: 1.35rem; background: var(--panel); border: 1px solid var(--border); border-radius: .9rem; }
+    section > p { margin: .45rem 0 1rem; font-size: .95rem; }
+    .fields, #launch-fields > div { display: grid; gap: .75rem; }
+    label { display: grid; gap: .3rem; font-size: .9rem; font-weight: 600; }
+    input, select, textarea {
+      width: 100%;
+      min-width: 0;
+      padding: .53rem .65rem;
+      border: 1px solid var(--border);
+      border-radius: .35rem;
+      background: var(--field);
+      color: var(--text);
+      font: inherit;
+      font-weight: 400;
+    }
+    select {
+      appearance: none;
+      padding-right: 2rem;
+      background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position: calc(100% - 1.1rem) 50%, calc(100% - .85rem) 50%;
+      background-size: .25rem .25rem;
+      background-repeat: no-repeat;
+    }
+    textarea { resize: vertical; }
+    output { color: var(--error); font-size: .875rem; }
+    output:empty { display: none; }
+    .code {
+      font-family: Consolas, "Cascadia Code", monospace;
+      font-size: .875rem;
+      overflow-wrap: anywhere;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .9rem 0; }
+    .button {
+      display: inline-flex;
+      align-items: center;
+      padding: .38rem .75rem;
+      min-height: 2.35rem;
+      border: 1px solid var(--border);
+      border-radius: .4rem;
+      background: var(--field);
+      color: var(--text);
+      font: inherit;
+      font-size: .9rem;
+      font-weight: 600;
+      line-height: 1.25;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    #use-playback-link { justify-self: start; }
+    .button:hover { border-color: var(--accent); }
+    .primary { background: var(--accent); color: var(--ink); border-color: transparent; }
+    .primary:hover { background: var(--accent-hover); }
+    .button[aria-disabled="true"], .button:disabled { opacity: .5; cursor: default; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    section:target { border-color: var(--accent); }
+    @media (max-width: 48rem) {
+      main { margin: 1.85rem auto; }
+      .panels { grid-template-columns: 1fr; }
+      section { padding: 1.05rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Vivid Player Protocol Tester</h1>
+      <p>生成 Launch URI、查看 Playback State，或复制 PowerShell command。</p>
+    </header>
+
+    <div class="panels">
+      <section id="launch" aria-labelledby="launch-title">
+        <h2 id="launch-title">Windows Launch URI</h2>
+        <p>在安装了 Vivid Player 的 Windows 设备上打开 URI。</p>
+
+        <div class="fields" id="launch-fields">
+          <label for="launch-mode">Launch method
+            <select id="launch-mode">
+              <option value="openfile">Launch app or open local files</option>
+              <option value="direct">Direct Media URL</option>
+              <option value="dash">Split audio and video (DASH)</option>
+            </select>
+          </label>
+
+          <div data-mode="openfile">
+            <label for="file-paths">Absolute file paths (optional, one per line)
+              <textarea id="file-paths" rows="2" placeholder="C:\Videos\Episode 02.mkv"></textarea>
+            </label>
+          </div>
+          <div data-mode="direct" hidden>
+            <label for="direct-url">Media URL
+              <input id="direct-url" type="url" placeholder="https://media.example.com/video.mp4" aria-describedby="direct-hint">
+            </label>
+            <p id="direct-hint">支持 MP4、MKV、MP3、HLS（.m3u8）、DASH manifest（.mpd）和 HTTP-FLV。若 audio 和 video 分别有自己的 URL，请选 Split audio and video (DASH)。</p>
+            <label for="start-ms">Start time (ms, optional)
+              <input id="start-ms" type="number" min="0" step="1" inputmode="numeric" placeholder="754000">
+            </label>
+            <label for="fullscreen">Window mode
+              <select id="fullscreen">
+                <option value="">Use player settings</option>
+                <option value="1">Fullscreen</option>
+                <option value="0">Windowed</option>
+              </select>
+            </label>
+          </div>
+          <div data-mode="dash" hidden>
+            <label for="video-url">Video URL <input id="video-url" type="url"></label>
+            <label for="audio-url">Audio URL <input id="audio-url" type="url"></label>
+            <label for="video-init">Video initialization byte range (optional) <input id="video-init" placeholder="0-1330"></label>
+            <label for="video-index">Video index byte range (optional) <input id="video-index"></label>
+            <label for="audio-init">Audio initialization byte range (optional) <input id="audio-init"></label>
+            <label for="audio-index">Audio index byte range (optional) <input id="audio-index"></label>
+          </div>
+          <div data-mode="direct dash" hidden>
+            <label for="media-title">Title (optional) <input id="media-title"></label>
+            <label for="referer">Referer (optional) <input id="referer" type="url"></label>
+          </div>
+          <label for="launch-uri">Launch URI <textarea class="code" id="launch-uri" rows="3" readonly spellcheck="false"></textarea></label>
+          <output id="launch-error" aria-live="polite"></output>
+        </div>
+        <div class="actions">
+          <a class="button primary" id="launch-link" href="vividplayer://openfile">Open in Vivid Player</a>
+          <button class="button" type="button" data-copy="launch-uri">Copy URI</button>
+        </div>
+        <p id="launch-copy-status" role="status"></p>
+      </section>
+
+      <section id="remote" aria-labelledby="remote-title">
+        <h2 id="remote-title">Vivid Remote HTTP API</h2>
+        <p>在 Settings → Phone remote 启用 Vivid Remote，填入显示的 base URL。</p>
+        <div class="fields">
+          <label for="remote-base">Base URL
+            <input id="remote-base" type="url" value="http://127.0.0.1:8971" spellcheck="false">
+          </label>
+          <label for="api-operation">Request
+            <select id="api-operation">
+              <option value="state">GET /api/state</option>
+              <option value="send-media">POST /play (Open Media URL)</option>
+              <option value="open">POST /api/open (Open Library Item)</option>
+              <option value="playback">POST /api/playback (Playback Control)</option>
+              <option value="seek">POST /api/playback (Seek)</option>
+              <option value="enter-fullscreen">POST /api/playback (Enter Fullscreen, PC)</option>
+              <option value="exit-fullscreen">POST /api/playback (Exit Fullscreen, PC)</option>
+              <option value="volume">POST /api/volume (Volume)</option>
+              <option value="tracks">GET /api/tracks (List Tracks)</option>
+              <option value="select-track">POST /api/tracks (Select Track)</option>
+            </select>
+          </label>
+          <label for="play-encoding" id="play-encoding-field" hidden>Content-Type
+            <select id="play-encoding">
+              <option value="form">URL-encoded form</option>
+              <option value="json">JSON</option>
+            </select>
+          </label>
+          <p id="play-response-type" hidden></p>
+          <label for="request-body" id="request-body-field" hidden><span id="request-body-label">Request body (JSON)</span>
+            <textarea class="code" id="request-body" rows="6" spellcheck="false"></textarea>
+          </label>
+          <button class="button" id="use-playback-link" type="button" hidden>Use generated URI</button>
+          <label for="remote-command">PowerShell command
+            <textarea class="code" id="remote-command" rows="4" readonly spellcheck="false"></textarea>
+          </label>
+          <output id="remote-error" aria-live="polite"></output>
+        </div>
+        <div class="actions">
+          <a class="button primary" id="remote-read" target="_blank" rel="noopener noreferrer">View State Response</a>
+          <button class="button" type="button" data-copy="remote-command">Copy PowerShell Command</button>
+          <a class="button" id="remote-app" target="_blank" rel="noopener noreferrer">Open Vivid Remote</a>
+        </div>
+        <p>GET response 可在 browser 查看。要发送 POST，请在 PowerShell 运行生成的 command。</p>
+        <p id="remote-copy-status" role="status"></p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const get = (id) => document.getElementById(id);
+    const value = (id) => get(id).value.trim();
+    const operations = {
+      state: { path: "/api/state" },
+      "send-media": { path: "/play", text: "https://media.example.com/video.mp4" },
+      open: { path: "/api/open", body: { ref: "ref from GET /api/browse", resume: true } },
+      playback: { path: "/api/playback", body: { cmd: "togglePause" } },
+      seek: { path: "/api/playback", body: { cmd: "seekTo", value: 754000 } },
+      "enter-fullscreen": { path: "/api/playback", body: { cmd: "enterFullscreen" } },
+      "exit-fullscreen": { path: "/api/playback", body: { cmd: "exitFullscreen" } },
+      volume: { path: "/api/volume", body: { percent: 40 } },
+      tracks: { path: "/api/tracks" },
+      "select-track": { path: "/api/tracks", body: { kind: "subtitle", id: "-1" } },
+    };
+
+    function setLink(id, href) {
+      const link = get(id);
+      if (href) {
+        link.href = href;
+        link.removeAttribute("aria-disabled");
+      } else {
+        link.removeAttribute("href");
+        link.setAttribute("aria-disabled", "true");
+      }
+    }
+
+    function setResult(id, result, errorId, error = "") {
+      get(id).value = result;
+      get(errorId).textContent = error;
+      document.querySelector('[data-copy="' + id + '"]').disabled = !result;
+    }
+
+    function httpUrl(text) {
+      try {
+        const url = new URL(text);
+        return url.protocol === "http:" || url.protocol === "https:" ? url : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function launchUri(mode) {
+      const query = new URLSearchParams();
+      if (mode === "openfile") {
+        const paths = get("file-paths").value.split(/\r?\n/).map((path) => path.trim()).filter(Boolean);
+        for (const path of paths) {
+          if (!/^(?:[A-Za-z]:[\\/]|\\\\)/.test(path)) throw new Error("请输入 Windows absolute path。");
+        }
+        // The openfile handler uses percent decoding without form-style '+' decoding.
+        return "vividplayer://openfile" + (paths.length ? "?" + paths.map((path) => "path=" + encodeURIComponent(path)).join("&") : "");
+      }
+
+      query.set("src", mode);
+      const mediaFields = mode === "direct" ? [["u", "direct-url"]] : [["v", "video-url"], ["a", "audio-url"]];
+      for (const [key, id] of mediaFields) {
+        const url = value(id);
+        if (!httpUrl(url)) throw new Error("请填写完整的 HTTP(S) Media URL。");
+        query.set(key, url);
+      }
+
+      const optional = [["title", "media-title"], ["referer", "referer"]];
+      if (mode === "direct") {
+        const start = value("start-ms");
+        if (get("start-ms").validity.badInput || (start && (!/^\d+$/.test(start) || !Number.isSafeInteger(Number(start))))) {
+          throw new Error("Start time 须为 non-negative integer，单位 ms。");
+        }
+        optional.push(["startMs", "start-ms"], ["fullscreen", "fullscreen"]);
+      } else {
+        optional.push(["vinit", "video-init"], ["vidx", "video-index"], ["ainit", "audio-init"], ["aidx", "audio-index"]);
+      }
+      for (const [key, id] of optional) {
+        const text = value(id);
+        if (text) query.set(key, text);
+      }
+      return "vividplayer://play?" + query;
+    }
+
+    function updateLaunch() {
+      const mode = value("launch-mode");
+      for (const fields of document.querySelectorAll("[data-mode]")) {
+        fields.hidden = !fields.dataset.mode.split(" ").includes(mode);
+      }
+      try {
+        const uri = launchUri(mode);
+        setResult("launch-uri", uri, "launch-error");
+        setLink("launch-link", uri);
+      } catch (error) {
+        setResult("launch-uri", "", "launch-error", error.message);
+        setLink("launch-link", "");
+      }
+      syncMediaLinkButton();
+    }
+
+    function remoteAddress() {
+      const url = httpUrl(value("remote-base"));
+      if (!url || url.protocol !== "http:" || url.username || url.password || url.pathname !== "/" || url.search || url.hash) {
+        return "";
+      }
+      const host = url.hostname;
+      return host === "localhost" || /^\d+\.\d+\.\d+\.\d+$/.test(host) || host.startsWith("[") ? url.origin : "";
+    }
+
+    function syncMediaLinkButton() {
+      get("use-playback-link").hidden = value("api-operation") !== "send-media"
+        || !get("launch-uri").value.startsWith("vividplayer://play?");
+    }
+
+    function powerShellQuote(text) {
+      return "'" + text.replace(/['‘’‚‛]/g, (quote) => quote + quote) + "'";
+    }
+
+    function jsonRequestBody(body) {
+      return " -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes("
+        + powerShellQuote(JSON.stringify(body)) + "))";
+    }
+
+    function updateRemote() {
+      const action = value("api-operation");
+      const request = operations[action];
+      const base = remoteAddress();
+      const responseType = get("play-response-type");
+      responseType.hidden = request.text === undefined;
+      responseType.textContent = value("play-encoding") === "json"
+        ? "Response: application/json" : "Response: text/plain";
+      const isPost = request.body !== undefined || request.text !== undefined;
+      const path = isPost ? "/api/state" : request.path;
+      get("remote-read").textContent = action === "tracks" ? "View Tracks Response" : "View State Response";
+      setLink("remote-read", base && base + path);
+      setLink("remote-app", base);
+      if (!base) {
+        setResult("remote-command", "", "remote-error", "请输入播放器显示的 HTTP base URL，使用 IP address 或 localhost 及 port。");
+        return;
+      }
+
+      let command = "Invoke-RestMethod -Uri '" + base + request.path + "' -Method " + (isPost ? "Post" : "Get");
+      if (request.text !== undefined) {
+        const text = value("request-body");
+        if (!httpUrl(text) && !text.toLowerCase().startsWith("vividplayer://play?")) {
+          setResult("remote-command", "", "remote-error", "请输入 HTTP(S) Media URL 或 vividplayer://play URI。");
+          return;
+        }
+        command += value("play-encoding") === "json"
+          ? jsonRequestBody({ text })
+          : " -ContentType 'application/x-www-form-urlencoded' -Body @{ text = " + powerShellQuote(text) + " }";
+      } else if (request.body) {
+        let body;
+        try {
+          body = JSON.parse(get("request-body").value);
+          if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error();
+        } catch {
+          setResult("remote-command", "", "remote-error", "Request body 须为有效的 JSON object。");
+          return;
+        }
+        command += jsonRequestBody(body);
+      }
+      setResult("remote-command", command + " -TimeoutSec 60", "remote-error");
+    }
+
+    get("launch-fields").addEventListener("input", updateLaunch);
+    get("remote-base").addEventListener("input", updateRemote);
+    get("request-body").addEventListener("input", updateRemote);
+    get("play-encoding").addEventListener("change", updateRemote);
+    get("api-operation").addEventListener("change", () => {
+      const request = operations[value("api-operation")];
+      get("request-body-field").hidden = !request.body && request.text === undefined;
+      get("play-encoding-field").hidden = request.text === undefined;
+      get("request-body-label").textContent = request.text === undefined ? "Request body (JSON)" : "Media URL or vividplayer://play URI";
+      get("request-body").value = request.body ? JSON.stringify(request.body, null, 2) : request.text ?? "";
+      syncMediaLinkButton();
+      updateRemote();
+    });
+    get("use-playback-link").addEventListener("click", () => {
+      get("request-body").value = get("launch-uri").value;
+      updateRemote();
+    });
+
+    for (const button of document.querySelectorAll("[data-copy]")) {
+      button.addEventListener("click", async () => {
+        const field = get(button.dataset.copy);
+        const status = get(button.dataset.copy === "launch-uri" ? "launch-copy-status" : "remote-copy-status");
+        try {
+          await navigator.clipboard.writeText(field.value);
+          status.textContent = "已复制。";
+        } catch {
+          field.focus();
+          field.select();
+          status.textContent = "内容已选中，按 Ctrl+C 复制。";
+        }
+      });
+    }
+
+    updateLaunch();
+    get("api-operation").dispatchEvent(new Event("change"));
+  </script>
+</body>
+</html>

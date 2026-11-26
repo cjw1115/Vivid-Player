@@ -36,6 +36,13 @@
 |---|---|
 | 插帧提示「TensorRT 组件下载失败，使用 DirectML」 | [手动安装 TensorRT 组件](docs/tensorrt.md) |
 
+## 🔌 启动与自动化
+
+| 想做的事 | 看这里 |
+|---|---|
+| 从 Windows 或其他软件启动 Vivid Player、打开文件或网络媒体 | [Vivid Player Launch URI](docs/launch-protocol.md) |
+| 用 script、语音助手或家庭自动化控制正在运行的播放器 | [Vivid Remote HTTP API](docs/remote-api.md) |
+
 ## ☁️ 云盘接入
 
 | 遇到的情况 | 看这里 |
