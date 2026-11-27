@@ -136,14 +136,23 @@
 
           <div data-mode="openfile">
             <label for="file-paths"><span data-en="Absolute file paths (optional, one per line)">文件绝对路径（可选，每行一个）</span>
-              <textarea id="file-paths" rows="2" placeholder="C:\Videos\Episode 02.mkv"></textarea>
+              <textarea id="file-paths" rows="2" placeholder="C:\Videos\Episode 02.mkv" aria-describedby="file-paths-hint"></textarea>
             </label>
+            <p id="file-paths-hint" data-en="Leave the paths empty to launch the player. When opening multiple files, the subtitle applies only to the first media item opened.">路径留空时仅启动播放器。打开多个文件时，外挂字幕只用于起播的第一个媒体项。</p>
           </div>
           <div data-mode="direct" hidden>
             <label for="direct-url"><span data-en="Media URL">媒体 URL</span>
               <input id="direct-url" type="url" placeholder="https://media.example.com/video.mp4" aria-describedby="direct-hint">
             </label>
             <p id="direct-hint" data-en="Supports MP4, MKV, MP3, HLS (.m3u8), DASH manifests (.mpd), and HTTP-FLV. If audio and video have separate URLs, choose “Separate audio and video streams (DASH)”.">支持 MP4、MKV、MP3、HLS（.m3u8）、DASH 清单（.mpd）和 HTTP-FLV。音频和视频各有一个 URL 时，请选择“分离的音视频流（DASH）”。</p>
+          </div>
+          <div data-mode="openfile direct">
+            <label for="subtitle-source"><span data-en="Subtitle URL or file path (optional)">字幕 URL 或文件路径（可选）</span>
+              <input id="subtitle-source" type="text" spellcheck="false" placeholder="https://media.example.com/subtitles.srt" aria-describedby="subtitle-hint">
+            </label>
+            <p id="subtitle-hint" data-en="Enter an HTTP(S) download URL, an absolute drive path such as D:\Subs\Movie.srt, or a local file:/// URI. Local files are read on the playback device.">请输入 HTTP(S) 下载地址、带盘符的绝对路径（如 D:\Subs\Movie.srt）或本地 file:/// URI。本地文件由播放设备读取。</p>
+          </div>
+          <div data-mode="direct" hidden>
             <label for="start-ms"><span data-en="Start time (ms, optional)">起播位置（毫秒，可选）</span>
               <input id="start-ms" type="number" min="0" step="1" inputmode="numeric" placeholder="754000">
             </label>
@@ -322,7 +331,11 @@
           if (!/^(?:[A-Za-z]:[\\/]|\\\\)/.test(path)) throw new Error(t("请输入 Windows 绝对路径。", "Enter an absolute Windows path."));
         }
         // The openfile handler uses percent decoding without form-style '+' decoding.
-        return "vividplayer://openfile" + (paths.length ? "?" + paths.map((path) => "path=" + encodeURIComponent(path)).join("&") : "");
+        if (!paths.length) return "vividplayer://openfile";
+        const params = paths.map((path) => "path=" + encodeURIComponent(path));
+        const subtitle = value("subtitle-source");
+        if (subtitle) params.push("sub=" + encodeURIComponent(subtitle));
+        return "vividplayer://openfile?" + params.join("&");
       }
 
       query.set("src", mode);
@@ -339,7 +352,7 @@
         if (get("start-ms").validity.badInput || (start && (!/^\d+$/.test(start) || !Number.isSafeInteger(Number(start))))) {
           throw new Error(t("起播位置须为非负整数，单位为毫秒。", "Enter a non-negative whole number of milliseconds for the start time."));
         }
-        optional.push(["startMs", "start-ms"], ["fullscreen", "fullscreen"]);
+        optional.push(["sub", "subtitle-source"], ["startMs", "start-ms"], ["fullscreen", "fullscreen"]);
       } else {
         optional.push(["vinit", "video-init"], ["vidx", "video-index"], ["ainit", "audio-init"], ["aidx", "audio-index"]);
       }

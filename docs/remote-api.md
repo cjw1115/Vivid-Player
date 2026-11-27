@@ -14,26 +14,29 @@
 
 ## 打开媒体
 
-`POST /play` 接收字段 `text`。单个 HTTP(S) Media URL 可直接发送，完整的 `vividplayer://play` URI 可携带参数。单流的 `src=direct` 支持 `title`、`startMs` 和仅 PC 生效的 `fullscreen`。分离的视频和音频使用 `src=dash`，也支持 `title`。两种请求格式接受相同的链接。每个 URI 参数分别做 percent-encoding。解码后的 `text` 最多 16,384 个 UTF-16 code units，编码后的请求体最多 64 KiB。[Launch URI 参数表](launch-protocol.md#media-handoff)
+`POST /play` 接收字段 `text`。单个 HTTP(S) Media URL 可直接发送，完整的 `vividplayer://play` URI 可携带参数。单流的 `src=direct` 支持 `title`、`startMs`、外挂字幕 `sub` 和仅 PC 生效的 `fullscreen`。分离的视频和音频使用 `src=dash`，也支持 `title`。两种请求格式接受相同的链接。每个 URI 参数分别做 percent-encoding。解码后的 `text` 最多 16,384 个 UTF-16 code units，编码后的请求体最多 64 KiB。[Launch URI 参数表](launch-protocol.md#media-handoff)
 
 | 请求 Content-Type | 请求体示例 | 响应 |
 |---|---|---|
 | `application/json`（扩展版） | `{"text":"https://media.example.com/video.mp4"}` | `application/json`，例如 `{"ok":true,"code":"started","message":"Playback started."}` |
 | `application/x-www-form-urlencoded` | `text=https%3A%2F%2Fmedia.example.com%2Fvideo.mp4` | 两行 `text/plain`，第一行是 `code`，第二行是 `message` |
 
-以下两个 PowerShell 命令分别用 JSON 和 form 打开同一条链接，从 12 分 34 秒开始播放。按需运行其中一个。将 `$base` 替换成设备显示的地址。
+遥控端点 `POST /play` 只接收 HTTP(S) 媒体地址和 `vividplayer://play` 链接。要用本机文件路径打开视频并指定字幕，请在对应的 Windows 设备上调用 `vividplayer://openfile?path=…&sub=…`。[本地文件启动示例](launch-protocol.md#生成-uri)
+
+以下两个 PowerShell 命令分别用 JSON 和 form 打开同一条链接，从 12 分 34 秒开始播放并加载外挂字幕。`sub` 放在 `text` 的 URI 中，可传 HTTP(S) 地址，也可传播放设备上的绝对路径或本地 `file:///` URI。将 `$base` 替换成设备显示的地址，按需运行其中一个命令。[字幕来源和编码示例](launch-protocol.md#外挂字幕)
 
 ```powershell
 $base = 'http://127.0.0.1:8971'
 $url = [Uri]::EscapeDataString('https://media.example.com/video.mp4')
-$link = "vividplayer://play?src=direct&u=$url&title=Episode%2002&startMs=754000"
+$sub = [Uri]::EscapeDataString('https://cdn.example/subs?sig=A%2BB&lang=zh')
+$link = "vividplayer://play?src=direct&u=$url&sub=$sub&title=Episode%2002&startMs=754000"
 $body = @{ text = $link } | ConvertTo-Json -Compress
 Invoke-RestMethod "$base/play" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body)) -TimeoutSec 60
 
 Invoke-RestMethod "$base/play" -Method Post -ContentType 'application/x-www-form-urlencoded' -Body @{ text = $link } -TimeoutSec 60
 ```
 
-两种格式都会等待打开结果。脚本按 `code` 判断结果，`message` 用于显示，语言跟随播放器。JSON 的 `ok` 仅在 `started` 时为 `true`。
+两种格式都会等待媒体打开结果。字幕随后加载，加载失败时播放器会提示，视频可以继续播放。脚本按 `code` 判断结果，`message` 用于显示，语言跟随播放器。JSON 的 `ok` 仅在 `started` 时为 `true`。
 
 | Code | HTTP status | 含义 |
 |---|---|---|
