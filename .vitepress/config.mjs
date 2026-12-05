@@ -11,8 +11,6 @@ export default defineConfig({
   title: 'Vivid Player 帮助中心',
   description: 'Vivid Player 的安装、功能组件和问题反馈说明',
   rewrites: { 'README.md': 'index.md' },
-  // The HTML tester is copied verbatim after VitePress checks Markdown routes.
-  ignoreDeadLinks: ['./protocol-test'],
   markdown: {
     config(md) {
       const renderLink = md.renderer.rules.link_open
@@ -20,6 +18,10 @@ export default defineConfig({
         const token = tokens[index]
         const href = token.attrGet('href')
         if (href === '../README.md') token.attrSet('href', '../index.md')
+        // The standalone tester must load as HTML outside the VitePress router.
+        if (/^(?:\.\/)?protocol-test\.html(?:#|$)/.test(href ?? '')) {
+          token.attrSet('target', '_self')
+        }
         return renderLink(tokens, index, options, env, renderer)
       }
     },

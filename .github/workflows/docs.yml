@@ -38,6 +38,8 @@ jobs:
           test -s .vitepress/dist/index.html
           cmp docs/protocol-test.html .vitepress/dist/docs/protocol-test.html
           cmp docs/images/logo.png .vitepress/dist/docs/images/logo.png
+          grep -Fq 'href="protocol-test.html#launch" target="_self"' .vitepress/dist/docs/launch-protocol.html
+          grep -Fq 'href="protocol-test.html#remote" target="_self"' .vitepress/dist/docs/remote-api.html
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: vivid-player-help-center
