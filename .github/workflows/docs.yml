@@ -62,7 +62,6 @@ jobs:
           DEPLOY_HOST: ${{ vars.DOCS_DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DOCS_DEPLOY_USER }}
           DEPLOY_PORT: ${{ vars.DOCS_DEPLOY_PORT || '22' }}
-          DEPLOY_ROOT: ${{ vars.DOCS_DEPLOY_ROOT || '/var/www/vividplayer-docs' }}
           SSH_KEY: ${{ secrets.DOCS_DEPLOY_SSH_KEY }}
           SSH_KNOWN_HOSTS: ${{ secrets.DOCS_DEPLOY_KNOWN_HOSTS }}
         run: |
@@ -71,35 +70,13 @@ jobs:
           : "${DEPLOY_USER:?Set DOCS_DEPLOY_USER}"
           : "${SSH_KEY:?Set DOCS_DEPLOY_SSH_KEY}"
           : "${SSH_KNOWN_HOSTS:?Set DOCS_DEPLOY_KNOWN_HOSTS}"
-          if [[ ! "$DEPLOY_ROOT" =~ ^(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)+$ ]]; then
-            echo 'DOCS_DEPLOY_ROOT must be an absolute path with plain directory names.' >&2
-            exit 1
-          fi
-
           ssh_dir=$(mktemp -d)
           trap 'rm -rf -- "$ssh_dir"' EXIT
           umask 077
           printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
           printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
 
-          publish='
-            set -euo pipefail
-            umask 022
-            root=$1
-            mkdir -p "$root/releases"
-            release=$(mktemp -d "$root/releases/site.XXXXXXXX")
-            cleanup() { rm -rf -- "$release" "$release.link"; }
-            trap cleanup EXIT
-
-            tar -xzf - -C "$release"
-            test -s "$release/index.html"
-            chmod 755 "$release"
-            ln -s "releases/${release##*/}" "$release.link"
-            mv -Tf -- "$release.link" "$root/current"
-            trap - EXIT
-          '
-
           tar -C site -czf - . | ssh -T -i "$ssh_dir/key" -p "$DEPLOY_PORT" \
             -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
             -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
-            -l "$DEPLOY_USER" -- "$DEPLOY_HOST" "bash -c '$publish' -- '$DEPLOY_ROOT'"
+            -l "$DEPLOY_USER" -- "$DEPLOY_HOST" publish-docs
