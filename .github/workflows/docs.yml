@@ -50,6 +50,7 @@ jobs:
   deploy:
     if: github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY_ENABLED == 'true'
     needs: build
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -62,14 +63,14 @@ jobs:
           DEPLOY_HOST: ${{ vars.DOCS_DEPLOY_HOST }}
           DEPLOY_USER: ${{ vars.DOCS_DEPLOY_USER }}
           DEPLOY_PORT: ${{ vars.DOCS_DEPLOY_PORT || '22' }}
-          SSH_KEY: ${{ secrets.DOCS_DEPLOY_SSH_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.DOCS_DEPLOY_KNOWN_HOSTS }}
+          SSH_KEY: ${{ secrets.DOCS_PROD_DEPLOY_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DOCS_PROD_KNOWN_HOSTS }}
         run: |
           set -euo pipefail
           : "${DEPLOY_HOST:?Set DOCS_DEPLOY_HOST}"
           : "${DEPLOY_USER:?Set DOCS_DEPLOY_USER}"
-          : "${SSH_KEY:?Set DOCS_DEPLOY_SSH_KEY}"
-          : "${SSH_KNOWN_HOSTS:?Set DOCS_DEPLOY_KNOWN_HOSTS}"
+          : "${SSH_KEY:?Set DOCS_PROD_DEPLOY_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Set DOCS_PROD_KNOWN_HOSTS}"
           ssh_dir=$(mktemp -d)
           trap 'rm -rf -- "$ssh_dir"' EXIT
           umask 077
