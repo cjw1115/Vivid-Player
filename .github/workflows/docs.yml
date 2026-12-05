@@ -94,7 +94,7 @@ jobs:
             tar -xzf - -C "$release"
             test -s "$release/index.html"
             chmod 755 "$release"
-            ln -s "$release" "$release.link"
+            ln -s "releases/${release##*/}" "$release.link"
             mv -Tf -- "$release.link" "$root/current"
             trap - EXIT
           '

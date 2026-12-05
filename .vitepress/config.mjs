@@ -29,6 +29,7 @@ export default defineConfig({
   themeConfig: {
     logo: '/docs/images/logo.png',
     nav: [{ text: '帮助首页', link: '/' }],
+    footer: { message: '<a href="https://beian.miit.gov.cn/">粤ICP备2026070214号</a>' },
     outline: { level: [2, 3], label: '本页目录' },
     returnToTopLabel: '返回顶部',
     sidebarMenuLabel: '菜单',
