@@ -1,0 +1,18 @@
+[Unit]
+Description=Download and publish the Vivid Player help center
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=vivid-docs-deploy
+Group=vivid-docs-deploy
+ExecStart=/usr/local/libexec/vivid-docs-sync
+StateDirectory=vivid-docs-sync
+StateDirectoryMode=0700
+TimeoutStartSec=5min
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/www/vividplayer-docs

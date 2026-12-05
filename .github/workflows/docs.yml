@@ -51,6 +51,8 @@ jobs:
     if: github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY_ENABLED == 'true'
     needs: build
     environment: production
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -58,26 +60,44 @@ jobs:
         with:
           name: vivid-player-help-center
           path: site
-      - name: Publish over SSH
+      - name: Publish the site archive
         env:
-          DEPLOY_HOST: ${{ vars.DOCS_DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DOCS_DEPLOY_USER }}
-          DEPLOY_PORT: ${{ vars.DOCS_DEPLOY_PORT || '22' }}
-          SSH_KEY: ${{ secrets.DOCS_PROD_DEPLOY_KEY }}
-          SSH_KNOWN_HOSTS: ${{ secrets.DOCS_PROD_KNOWN_HOSTS }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          : "${DEPLOY_HOST:?Set DOCS_DEPLOY_HOST}"
-          : "${DEPLOY_USER:?Set DOCS_DEPLOY_USER}"
-          : "${SSH_KEY:?Set DOCS_PROD_DEPLOY_KEY}"
-          : "${SSH_KNOWN_HOSTS:?Set DOCS_PROD_KNOWN_HOSTS}"
-          ssh_dir=$(mktemp -d)
-          trap 'rm -rf -- "$ssh_dir"' EXIT
-          umask 077
-          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
-          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          authorization=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w 0)
+          echo "::add-mask::$authorization"
+          export GIT_CONFIG_COUNT=1 GIT_TERMINAL_PROMPT=0
+          export GIT_CONFIG_KEY_0=http.https://github.com/.extraheader
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $authorization"
 
-          tar -C site -czf - . | ssh -T -i "$ssh_dir/key" -p "$DEPLOY_PORT" \
-            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
-            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
-            -l "$DEPLOY_USER" -- "$DEPLOY_HOST" publish-docs
+          git init -q -b docs-publish release
+          git -C release remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+          remote_ref=$(git -C release ls-remote --heads origin refs/heads/docs-publish)
+          if [[ -n "$remote_ref" ]]; then
+            git -C release fetch --depth=1 origin refs/heads/docs-publish
+            git -C release reset --mixed FETCH_HEAD
+          fi
+
+          printf '%s\n' "$GITHUB_SHA" > site/deployment-revision.txt
+          tar -C site -czf release/site.tar.gz .
+          test "$(stat -c %s release/site.tar.gz)" -le 20971520
+          git -C release add -- site.tar.gz
+          if ! git -C release diff --cached --quiet; then
+            git -C release -c 'user.name=github-actions[bot]' -c 'user.email=41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Publish help center from $GITHUB_SHA"
+            git -C release push origin HEAD:refs/heads/docs-publish
+          fi
+      - name: Verify the live release
+        run: |
+          for attempt in {1..24}; do
+            revision=$(curl -fsS --connect-timeout 5 --max-time 10 \
+              -H 'Cache-Control: no-cache' 'https://docs.vividplayer.cloud/deployment-revision.txt' 2>/dev/null) || revision=''
+            if [[ "$revision" == "$GITHUB_SHA" ]]; then
+              echo "Live help center is serving $revision"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo 'The server has not confirmed the published release yet.' >&2
+          exit 1
