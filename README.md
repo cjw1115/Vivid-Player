@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/logo.png" width="96" alt="Vivid Player">
+  <img src="./docs/images/logo.png" width="96" alt="Vivid Player">
 </p>
 
 <h1 align="center">Vivid Player 帮助中心</h1>

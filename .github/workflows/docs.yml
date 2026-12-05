@@ -1,0 +1,103 @@
+name: Build and publish help center
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - README.md
+      - 'docs/**'
+      - '.vitepress/**'
+      - package.json
+      - package-lock.json
+      - .github/workflows/docs.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: help-center-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run docs:build
+      - name: Verify static files
+        run: |
+          test -s .vitepress/dist/index.html
+          cmp docs/protocol-test.html .vitepress/dist/docs/protocol-test.html
+          cmp docs/images/logo.png .vitepress/dist/docs/images/logo.png
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vivid-player-help-center
+          path: .vitepress/dist
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && vars.DOCS_DEPLOY_ENABLED == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: vivid-player-help-center
+          path: site
+      - name: Publish over SSH
+        env:
+          DEPLOY_HOST: ${{ vars.DOCS_DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DOCS_DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DOCS_DEPLOY_PORT || '22' }}
+          DEPLOY_ROOT: ${{ vars.DOCS_DEPLOY_ROOT || '/var/www/vividplayer-docs' }}
+          SSH_KEY: ${{ secrets.DOCS_DEPLOY_SSH_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.DOCS_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_HOST:?Set DOCS_DEPLOY_HOST}"
+          : "${DEPLOY_USER:?Set DOCS_DEPLOY_USER}"
+          : "${SSH_KEY:?Set DOCS_DEPLOY_SSH_KEY}"
+          : "${SSH_KNOWN_HOSTS:?Set DOCS_DEPLOY_KNOWN_HOSTS}"
+          if [[ ! "$DEPLOY_ROOT" =~ ^(/[a-zA-Z0-9_-][a-zA-Z0-9_.-]*)+$ ]]; then
+            echo 'DOCS_DEPLOY_ROOT must be an absolute path with plain directory names.' >&2
+            exit 1
+          fi
+
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          umask 077
+          printf '%s\n' "$SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+
+          publish='
+            set -euo pipefail
+            umask 022
+            root=$1
+            mkdir -p "$root/releases"
+            release=$(mktemp -d "$root/releases/site.XXXXXXXX")
+            cleanup() { rm -rf -- "$release" "$release.link"; }
+            trap cleanup EXIT
+
+            tar -xzf - -C "$release"
+            test -s "$release/index.html"
+            chmod 755 "$release"
+            ln -s "$release" "$release.link"
+            mv -Tf -- "$release.link" "$root/current"
+            trap - EXIT
+          '
+
+          tar -C site -czf - . | ssh -T -i "$ssh_dir/key" -p "$DEPLOY_PORT" \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -l "$DEPLOY_USER" -- "$DEPLOY_HOST" "bash -c '$publish' -- '$DEPLOY_ROOT'"
