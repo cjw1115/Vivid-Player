@@ -5,7 +5,7 @@
 <h1 align="center">Vivid Player 帮助中心</h1>
 
 <p align="center">
-  安装、功能组件和问题反馈的说明都在这里。
+  安装、购买、功能组件和问题反馈的说明都在这里。
 </p>
 
 <p align="center">
@@ -31,6 +31,12 @@
 | 拿到了测试包，想提前体验 | [安装测试包（旁加载）](docs/install-test-package.md) |
 | 安装或更新 Vivid Player 时提示 `0x80073CF6` | [重置 Windows 默认应用](docs/install-error-0x80073cf6.md) |
 | 商店卡在「检查设备的许可证」，提示 `0x80072EE2` | [检测微软商店连接](docs/install-error-0x80072ee2.md) |
+
+## 🛒 购买与授权
+
+| 遇到的情况 | 看这里 |
+|---|---|
+| 获取体验增强包时，支付窗口一闪就关，或提示正以管理员身份运行 | [解决支付窗口闪退并确认授权](docs/purchase-window-closes.md) |
 
 ## 🧩 功能组件
 
